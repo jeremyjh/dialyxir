@@ -31,8 +31,19 @@ defmodule Dialyxir.Warnings.InvalidContract do
 
   @impl Dialyxir.Warning
   @spec format_long([String.t()]) :: String.t()
-  def format_long([module, function, arity, signature]) do
-    format_long([module, function, arity, nil, signature])
+  def format_long([module, function, arity, success_typing]) do
+    pretty_module = Erlex.pretty_print(module)
+    pretty_success_typing = Erlex.pretty_print_contract(success_typing)
+
+    """
+    The @spec for the function does not match the success typing of the function.
+
+    Function:
+    #{pretty_module}.#{function}/#{arity}
+
+    Success typing:
+    @spec #{function}#{pretty_success_typing}
+    """
   end
 
   def format_long([module, function, arity, _args, spec, success_typing]) do

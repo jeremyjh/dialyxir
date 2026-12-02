@@ -8,6 +8,10 @@ Versions follow [Semantic Versioning 2.0](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased changes post [1.4.9]
 
+  ### Fixed
+
+  - Fix crash formatting `:invalid_contract` warnings on OTP 25 and earlier, where the warning carries only the success typing and no spec.
+
 ## [1.4.9] - 2026-11-11
 
   ### Fixed
