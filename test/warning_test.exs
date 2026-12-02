@@ -78,6 +78,15 @@ defmodule Dialyxir.Test.WarningTest do
     assert String.ends_with?(result, "terms of different types are expected in these positions.")
   end
 
+  # --- invalid_contract ---
+
+  test "invalid contract warning accepts the 4-element form (OTP 25 and earlier)" do
+    arguments = [~c"'Elixir.XEts.KV'", ~c"put_new", 3, ~c"(atom() | ets:tid(),_,_) -> boolean()"]
+    result = Dialyxir.Warnings.InvalidContract.format_long(arguments)
+    assert result =~ "XEts.KV.put_new/3"
+    assert result =~ "Success typing:\n@spec put_new("
+  end
+
   # --- opaque_compare (OTP 28, replaces opaque_eq + opaque_neq) ---
 
   test "opaque compare warning with == reports equality" do
