@@ -78,6 +78,27 @@ defmodule Dialyxir.Test.WarningTest do
     assert String.ends_with?(result, "terms of different types are expected in these positions.")
   end
 
+  # --- opaque_guard ---
+
+  test "opaque guard warning formats an infix comparison" do
+    arguments = [~c"_@1::'undefined' | ets:tid()", ~c"=:=", ~c"'false'", [1]]
+    result = Dialyxir.Warnings.OpaqueGuard.format_long(arguments)
+    assert result =~ "_ :: :undefined | :ets.tid() === false"
+    assert result =~ "breaks the opaqueness of its 1st argument."
+  end
+
+  test "opaque guard warning lists several argument positions" do
+    arguments = [~c"_@1::ets:tid()", ~c"=:=", ~c"_@2::ets:tid()", [1, 2]]
+    result = Dialyxir.Warnings.OpaqueGuard.format_long(arguments)
+    assert result =~ "breaks the opaqueness of its 1st and 2nd arguments."
+  end
+
+  test "opaque guard warning formats a non-infix guard" do
+    arguments = [:is_function, ~c"(_@1::ets:tid())"]
+    result = Dialyxir.Warnings.OpaqueGuard.format_long(arguments)
+    assert result =~ "The guard test is_function(_@1::ets:tid()) breaks the opaqueness"
+  end
+
   # --- opaque_compare (OTP 28, replaces opaque_eq + opaque_neq) ---
 
   test "opaque compare warning with == reports equality" do
