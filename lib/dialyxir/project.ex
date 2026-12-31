@@ -33,6 +33,8 @@ defmodule Dialyxir.Project do
     plt_path(dialyzer_config()[:plt_file]) || deps_plt()
   end
 
+  def incremental_plt_file, do: plt_file() <> ".incremental"
+
   defp plt_path(file) when is_binary(file), do: Path.expand(file)
   defp plt_path({:no_warn, file}) when is_binary(file), do: Path.expand(file)
   defp plt_path(_), do: false
@@ -100,11 +102,17 @@ defmodule Dialyxir.Project do
     end
   end
 
-  defp app_ebin_dir(app) do
+  @doc """
+  The `ebin` directory of `app` in a list, or an empty list, with an error
+  printed, when the application cannot be found.
+  """
+  def app_ebin_dir(app) do
     dir = Application.app_dir(app, "ebin")
     if File.dir?(dir), do: [String.to_charlist(dir)], else: []
   rescue
-    ArgumentError -> []
+    ArgumentError ->
+      error("Unknown application #{inspect(app)}")
+      []
   end
 
   defp reject_exclude_files(files) do

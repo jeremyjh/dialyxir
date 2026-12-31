@@ -20,6 +20,15 @@ defmodule Mix.Tasks.DialyzerTest do
     end)
   end
 
+  test "the incremental PLT is deleted too" do
+    in_project(:local_plt, fn ->
+      fun = fn -> Mix.Tasks.Dialyzer.clean([], &no_delete_plt/4) end
+
+      assert capture_io(fun) =~
+               ~r/About to delete PLT file: .*\/test\/fixtures\/local_plt\/local.plt.incremental/
+    end)
+  end
+
   test "Core PLTs are not deleted without --all flag" do
     in_project(:local_plt, fn ->
       fun = fn -> Mix.Tasks.Dialyzer.clean([], &no_delete_plt/4) end

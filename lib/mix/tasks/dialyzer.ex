@@ -253,6 +253,7 @@ defmodule Mix.Tasks.Dialyzer do
       {apps, _hash} = dependency_hash()
       info("Deleting PLTs")
       Project.plts_list(apps, true, true) |> Plt.check(fun)
+      fun.(Project.incremental_plt_file(), nil, nil, nil)
       info("About to delete PLT hash file: #{plt_hash_file()}")
       File.rm(plt_hash_file())
     end
@@ -324,7 +325,7 @@ defmodule Mix.Tasks.Dialyzer do
   end
 
   defp base_args(true = _incremental?, opts, dargs) do
-    incremental_plt = String.to_charlist(Project.plt_file() <> ".incremental")
+    incremental_plt = String.to_charlist(Project.incremental_plt_file())
 
     [
       {:analysis_type, :incremental},
@@ -452,15 +453,10 @@ defmodule Mix.Tasks.Dialyzer do
   defp dep_beam_files do
     all_apps = Enum.uniq(Project.core_apps() ++ Project.cons_apps())
 
-    Enum.flat_map(all_apps, fn app ->
-      ebin_dir = Application.app_dir(app, "ebin")
-
-      if File.dir?(ebin_dir) do
-        Path.join(ebin_dir, "*.beam") |> Path.wildcard() |> Enum.map(&to_charlist/1)
-      else
-        []
-      end
-    end)
+    for app <- all_apps,
+        ebin_dir <- Project.app_ebin_dir(app),
+        beam <- Path.wildcard(Path.join(ebin_dir, "*.beam")),
+        do: to_charlist(beam)
   end
 
   defp incremental_mode?(opts) do

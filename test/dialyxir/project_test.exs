@@ -272,7 +272,12 @@ defmodule Dialyxir.ProjectTest do
 
   test "warning_paths ignores unknown or unloaded apps" do
     in_project(:default_apps, fn ->
-      assert Project.warning_paths([:this_app_does_not_exist]) == []
+      output =
+        capture_io(:stderr, fn ->
+          assert Project.warning_paths([:this_app_does_not_exist]) == []
+        end)
+
+      assert output =~ "Unknown application :this_app_does_not_exist"
     end)
   end
 
