@@ -8,6 +8,10 @@ Versions follow [Semantic Versioning 2.0](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased changes post [1.4.9]
 
+  ### Added
+
+  - Support Dialyzer's incremental mode, on by default on OTP 27+. See `--incremental`, `--no-incremental`, `--warning-apps` and the `:incremental` and `:warning_apps` options.
+
   ### Fixed
 
   - Fix crash formatting `:opaque_guard` warnings for comparisons such as `:ets.whereis(name) == false`, where the warning carries both operands and the opaque argument positions.
