@@ -52,6 +52,53 @@ defmodule Dialyxir.Test.WarningTest do
     assert formatted =~ "can never evaluate to 'true'"
   end
 
+  # --- call_with_opaque ---
+
+  test "call with opaque warning accepts integer argument positions (OTP 27 and earlier)" do
+    arguments = [~c"binary", ~c"split", ~c"(_, _)", [2], [:erl_types.t_atom()]]
+    result = Dialyxir.Warnings.CallWithOpaque.format_long(arguments)
+    assert result =~ "an opaque term in 2nd argument"
+    assert result =~ "a structured term of type atom() is expected"
+  end
+
+  test "call with opaque warning accepts position triples (OTP 28 and later)" do
+    conflicts = [{2, :erl_types.t_atom(), ~c"atom()"}]
+    arguments = [~c"binary", ~c"split", ~c"(_, _)", conflicts, [:erl_types.t_atom()]]
+    result = Dialyxir.Warnings.CallWithOpaque.format_long(arguments)
+    assert result =~ "an opaque term in 2nd argument"
+    assert result =~ "a structured term of type atom() is expected"
+  end
+
+  test "call with opaque warning lists several triple positions" do
+    conflicts = [{1, :erl_types.t_atom(), ~c"atom()"}, {3, :erl_types.t_atom(), ~c"atom()"}]
+    expected = [:erl_types.t_atom(), :erl_types.t_binary()]
+    arguments = [~c"binary", ~c"split", ~c"(_, _, _)", conflicts, expected]
+    result = Dialyxir.Warnings.CallWithOpaque.format_long(arguments)
+    assert result =~ "opaque terms in 1st and 3rd arguments"
+    assert String.ends_with?(result, "terms of different types are expected in these positions.")
+  end
+
+  # --- opaque_guard ---
+
+  test "opaque guard warning formats an infix comparison" do
+    arguments = [~c"_@1::'undefined' | ets:tid()", ~c"=:=", ~c"'false'", [1]]
+    result = Dialyxir.Warnings.OpaqueGuard.format_long(arguments)
+    assert result =~ "_ :: :undefined | :ets.tid() === false"
+    assert result =~ "breaks the opaqueness of its 1st argument."
+  end
+
+  test "opaque guard warning lists several argument positions" do
+    arguments = [~c"_@1::ets:tid()", ~c"=:=", ~c"_@2::ets:tid()", [1, 2]]
+    result = Dialyxir.Warnings.OpaqueGuard.format_long(arguments)
+    assert result =~ "breaks the opaqueness of its 1st and 2nd arguments."
+  end
+
+  test "opaque guard warning formats a non-infix guard" do
+    arguments = [:is_function, ~c"(_@1::ets:tid())"]
+    result = Dialyxir.Warnings.OpaqueGuard.format_long(arguments)
+    assert result =~ "The guard test is_function(_@1::ets:tid()) breaks the opaqueness"
+  end
+
   # --- opaque_compare (OTP 28, replaces opaque_eq + opaque_neq) ---
 
   test "opaque compare warning with == reports equality" do
