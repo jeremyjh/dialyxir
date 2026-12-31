@@ -9,19 +9,21 @@ defmodule Dialyxir.Project do
   # Maximum depth in the dependency tree to traverse before giving up.
   @max_dep_traversal_depth 100
 
-  def plts_list(deps, include_project \\ true, exclude_core \\ false) do
-    elixir_apps = [:elixir]
-    erlang_apps = [:erts, :kernel, :stdlib, :crypto]
+  @elixir_apps [:elixir]
+  @erlang_apps [:erts, :kernel, :stdlib, :crypto]
 
+  def core_apps, do: @erlang_apps ++ @elixir_apps
+
+  def plts_list(deps, include_project \\ true, exclude_core \\ false) do
     core_plts =
       if exclude_core do
         []
       else
-        [{elixir_plt(), elixir_apps}, {erlang_plt(), erlang_apps}]
+        [{elixir_plt(), @elixir_apps}, {erlang_plt(), @erlang_apps}]
       end
 
     if include_project do
-      [{plt_file(), deps ++ elixir_apps ++ erlang_apps} | core_plts]
+      [{plt_file(), deps ++ @elixir_apps ++ @erlang_apps} | core_plts]
     else
       core_plts
     end
@@ -30,6 +32,8 @@ defmodule Dialyxir.Project do
   def plt_file() do
     plt_path(dialyzer_config()[:plt_file]) || deps_plt()
   end
+
+  def incremental_plt_file, do: plt_file() <> ".incremental"
 
   defp plt_path(file) when is_binary(file), do: Path.expand(file)
   defp plt_path({:no_warn, file}) when is_binary(file), do: Path.expand(file)
@@ -75,6 +79,40 @@ defmodule Dialyxir.Project do
     |> Enum.map(fn {_file, path} -> path end)
     |> reject_exclude_files()
     |> Enum.map(&to_charlist(&1))
+  end
+
+  @doc """
+  Directories whose beam files Dialyzer should emit warnings for in incremental
+  mode (`warning_files_rec`).
+
+  Incremental analysis loads the project *and* its dependencies into the iPLT so
+  callee types resolve, but warnings should still be scoped to the project's own
+  code. This returns the directories to warn on, as charlists:
+
+    * when `override_apps` (from `--warning-apps`) or the `:warning_apps` config
+      is set, the `ebin` directory of each named application, or
+    * otherwise the project's own compiled paths (`dialyzer_paths/0`), which for
+      an umbrella spans every child app.
+  """
+  def warning_paths(override_apps \\ nil) do
+    case override_apps || dialyzer_config()[:warning_apps] do
+      nil -> dialyzer_paths()
+      [] -> dialyzer_paths()
+      apps -> apps |> List.wrap() |> Enum.flat_map(&app_ebin_dir/1)
+    end
+  end
+
+  @doc """
+  The `ebin` directory of `app` in a list, or an empty list, with an error
+  printed, when the application cannot be found.
+  """
+  def app_ebin_dir(app) do
+    dir = Application.app_dir(app, "ebin")
+    if File.dir?(dir), do: [String.to_charlist(dir)], else: []
+  rescue
+    ArgumentError ->
+      error("Unknown application #{inspect(app)}")
+      []
   end
 
   defp reject_exclude_files(files) do
@@ -538,6 +576,18 @@ defmodule Dialyxir.Project do
     else
       f.(acc)
     end
+  end
+
+  def incremental_mode? do
+    case dialyzer_config()[:incremental] do
+      true -> true
+      false -> false
+      _ -> otp_release_major() >= 27
+    end
+  end
+
+  defp otp_release_major do
+    :erlang.system_info(:otp_release) |> List.to_string() |> String.to_integer()
   end
 
   defp dialyzer_config(), do: Mix.Project.config()[:dialyzer]
